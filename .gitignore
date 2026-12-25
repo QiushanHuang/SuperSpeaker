@@ -1,0 +1,12 @@
+.build/
+dist/
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+*.xcuserstate
+*.xcuserdata/
+*.p12
+*.mobileprovision
+.env
+.env.*

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>超级音箱</string>
+    <key>CFBundleDisplayName</key><string>超级音箱</string>
+    <key>CFBundleIdentifier</key><string>io.github.qiushanhuang.superspeaker</string>
+    <key>CFBundleExecutable</key><string>SuperSpeaker</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.2.0</string>
+    <key>CFBundleVersion</key><string>120</string>
+    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>超级音箱将选择的 Mac 应用声音传到你选中的扬声器。</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>超级音箱使用家庭局域网发现 AirPlay 音箱和电视，并向选中的设备发送音频。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_airplay._tcp</string>
+        <string>_raop._tcp</string>
+        <string>_googlecast._tcp</string>
+    </array>
+</dict>
+</plist>
