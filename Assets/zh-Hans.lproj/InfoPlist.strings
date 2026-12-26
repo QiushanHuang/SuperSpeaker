@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "超级音箱";
+"CFBundleName" = "超级音箱";
+"NSAudioCaptureUsageDescription" = "超级音箱将所选应用或 Mac 系统的声音传到你选中的扬声器。";
+"NSLocalNetworkUsageDescription" = "超级音箱通过局域网发现 AirPlay 音箱和电视，并向选中的设备发送音频。";

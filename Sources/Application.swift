@@ -16,6 +16,12 @@ final class SpeakerPanel: NSObject, NSWindowDelegate {
         super.init()
         service.observe { [weak self] in self?.engineChanged() }
         desk.onAction = { [weak self] in self?.updateClock() }
+        desk.onLanguageChange = { [weak self] in
+            self?.window?.title = L("超级音箱", "SuperSpeaker")
+            self?.makeMenu()
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(localeChanged),
+                                               name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         let notifications = NSWorkspace.shared.notificationCenter
         notifications.addObserver(self, selector: #selector(sleeping), name: NSWorkspace.willSleepNotification, object: nil)
         notifications.addObserver(self, selector: #selector(waking), name: NSWorkspace.didWakeNotification, object: nil)
@@ -27,7 +33,7 @@ final class SpeakerPanel: NSObject, NSWindowDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 746, height: 610),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
-            window.title = "超级音箱"
+            window.title = L("超级音箱", "SuperSpeaker")
             window.isReleasedWhenClosed = false
             window.contentMinSize = NSSize(width: 520, height: 435)
             window.delegate = self
@@ -102,28 +108,45 @@ final class SpeakerPanel: NSObject, NSWindowDelegate {
     private func makeMenu() {
         let bar = NSMenu()
         let app = NSMenuItem()
-        let menu = NSMenu(title: "超级音箱")
-        menu.addItem(withTitle: "关于超级音箱", action: #selector(about), keyEquivalent: "").target = self
+        let menu = NSMenu(title: L("超级音箱", "SuperSpeaker"))
+        menu.addItem(withTitle: L("关于超级音箱", "About SuperSpeaker"), action: #selector(about), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "刷新设备", action: #selector(refresh), keyEquivalent: "r").target = self
-        menu.addItem(withTitle: "停止投放", action: #selector(stop), keyEquivalent: ".").target = self
+        let languages = NSMenu(title: L("语言", "Language"))
+        for choice in DeskLanguage.allCases {
+            let item = languages.addItem(withTitle: choice.title, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            item.representedObject = choice.rawValue
+            item.target = self
+            item.state = choice == desk.language ? .on : .off
+        }
+        menu.addItem(withTitle: languages.title, action: nil, keyEquivalent: "").submenu = languages
+        menu.addItem(withTitle: L("刷新设备", "Refresh Devices"), action: #selector(refresh), keyEquivalent: "r").target = self
+        menu.addItem(withTitle: L("停止投放", "Stop Streaming"), action: #selector(stop), keyEquivalent: ".").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "隐藏超级音箱", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        menu.addItem(withTitle: "退出超级音箱", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("隐藏超级音箱", "Hide SuperSpeaker"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        menu.addItem(withTitle: L("退出超级音箱", "Quit SuperSpeaker"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         app.submenu = menu
         bar.addItem(app)
-        let edit = NSMenu(title: "编辑")
-        for (title, selector, key) in [("撤销", "undo:", "z"), ("剪切", "cut:", "x"), ("拷贝", "copy:", "c"),
-                                       ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+        let edit = NSMenu(title: L("编辑", "Edit"))
+        for (title, selector, key) in [(L("撤销", "Undo"), "undo:", "z"), (L("剪切", "Cut"), "cut:", "x"), (L("拷贝", "Copy"), "copy:", "c"),
+                                       (L("粘贴", "Paste"), "paste:", "v"), (L("全选", "Select All"), "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(selector), keyEquivalent: key)
         }
-        bar.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
-        let windows = NSMenu(title: "窗口")
-        windows.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windows.addItem(withTitle: "关闭窗口并停止投放", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        bar.addItem(withTitle: "窗口", action: nil, keyEquivalent: "").submenu = windows
+        bar.addItem(withTitle: L("编辑", "Edit"), action: nil, keyEquivalent: "").submenu = edit
+        let windows = NSMenu(title: L("窗口", "Window"))
+        windows.addItem(withTitle: L("最小化", "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: L("关闭窗口并停止投放", "Close Window and Stop Streaming"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        bar.addItem(withTitle: L("窗口", "Window"), action: nil, keyEquivalent: "").submenu = windows
         NSApp.windowsMenu = windows
         NSApp.mainMenu = bar
+    }
+
+    @objc private func localeChanged() {
+        if desk.language == .system { desk.setLanguage(.system) }
+    }
+
+    @objc private func chooseLanguage(_ item: NSMenuItem) {
+        guard let key = item.representedObject as? String, let choice = DeskLanguage(rawValue: key) else { return }
+        desk.setLanguage(choice)
     }
 
     @objc private func refresh() { desk.rescan() }
@@ -133,11 +156,10 @@ final class SpeakerPanel: NSObject, NSWindowDelegate {
     }
 
     @objc private func about() {
-        let credits = NSAttributedString(string: """
-        使用 AudioSync v0.9.4（GPL-3.0 或更高版本）作为音频引擎。
-        电视音频使用 FFmpeg 8.0.3（LGPL-2.1 或更高版本）。
-        许可和对应源码随应用包提供。
-        """)
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+        let credits = NSAttributedString(string: L(
+            "音频引擎 AudioSync v0.9.4（GPL-3.0 或更高版本）\n电视编码 FFmpeg 8.0.3（LGPL-2.1 或更高版本）\n许可和对应源码随应用包提供。",
+            "Audio engine: AudioSync v0.9.4 (GPL-3.0 or later)\nTV encoding: FFmpeg 8.0.3 (LGPL-2.1 or later)\nLicenses and corresponding sources are included in the app bundle."
+        ))
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: L("超级音箱", "SuperSpeaker"), .credits: credits])
     }
 }

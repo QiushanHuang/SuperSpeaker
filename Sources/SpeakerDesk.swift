@@ -26,6 +26,8 @@ struct DeskGroup: Codable, Equatable, Identifiable {
 final class SpeakerDesk: ObservableObject {
     @Published private(set) var state: PanelSnapshot
     @Published var draft: RouteDraft
+    @Published private(set) var language: DeskLanguage
+    var onLanguageChange: (() -> Void)?
     @Published var syncMode = false
     @Published var showOther = false
     @Published var showHelp = false
@@ -45,6 +47,9 @@ final class SpeakerDesk: ObservableObject {
     init(_ service: DeskRouting, defaults: UserDefaults = .standard) {
         self.service = service
         self.defaults = defaults
+        let initialLanguage = DeskLanguage.load(from: defaults)
+        language = initialLanguage
+        initialLanguage.makeCurrent()
         let snapshot = service.snapshot()
         state = snapshot
         draft = RouteDraft(snapshot)
@@ -54,41 +59,51 @@ final class SpeakerDesk: ObservableObject {
         showOther = snapshot.speakers.contains { $0.room == nil && snapshot.target.contains($0.id) }
     }
 
+    func setLanguage(_ choice: DeskLanguage) {
+        guard choice != language || choice.resolved() != DeskLanguage.active else { return }
+        choice.activate(in: defaults)
+        language = choice
+        clearFeedback()
+        // Keep the same desk, drafts and callbacks while rebuilding localized status text.
+        update(service.snapshot())
+        onLanguageChange?()
+    }
+
     var hasEdits: Bool { draft.changed(from: state) }
     func icon(for id: String) -> NSImage? { service.icon(for: id) }
     var sourceName: String {
-        state.sources.first { $0.id == draft.source }?.name ?? "应用已退出"
+        state.sources.first { $0.id == draft.source }?.name ?? L("应用已退出", "App closed")
     }
 
     var selectionSummary: String {
         if !state.sources.contains(where: { $0.id == draft.source && $0.available }) {
-            return "音源已退出，请重新选择"
+            return L("音源已退出，请重新选择", "Source closed. Choose another app.")
         }
         let online = draft.online(in: state)
         let count = draft.selected.count
-        if count == 0 { return "请选择播放设备" }
-        if online == 0 { return "选中的设备均已离线" }
+        if count == 0 { return L("请选择播放设备", "Select an output") }
+        if online == 0 { return L("选中的设备均已离线", "All selected outputs are offline") }
         if hasEdits {
             let live = Set(state.target)
             let added = draft.selected.subtracting(live).count
             let removed = live.subtracting(draft.selected).count
             var changes = [String]()
-            if draft.source != state.sourceID { changes.append("切换音源") }
-            if added > 0 { changes.append("加入 \(added) 台") }
-            if removed > 0 { changes.append("移除 \(removed) 台") }
-            return "待应用 · " + changes.joined(separator: "、")
+            if draft.source != state.sourceID { changes.append(L("切换音源", "Switch source")) }
+            if added > 0 { changes.append(L("加入 \(added) 台", "Add \(added)")) }
+            if removed > 0 { changes.append(L("移除 \(removed) 台", "Remove \(removed)")) }
+            return L("待应用 · ", "Pending · ") + changes.joined(separator: L("、", ", "))
         }
         if state.canStop { return state.summary }
-        return online == count ? "已选 \(count) 台" : "已选 \(count) 台 · \(count - online) 台离线"
+        return online == count ? L("已选 \(count) 台", "\(count) selected") : L("已选 \(count) 台 · \(count - online) 台离线", "\(count) selected · \(count - online) offline")
     }
 
     var applyTitle: String {
-        if !state.canStop { return "开始投放" }
-        if hasEdits { return "应用更改" }
+        if !state.canStop { return L("开始投放", "Start Streaming") }
+        if hasEdits { return L("应用更改", "Apply Changes") }
         if state.session == .interrupted || state.speakers.contains(where: {
             state.target.contains($0.id) && $0.phase == .interrupted
-        }) { return "重试投放" }
-        return state.session == .starting ? "正在连接" : "应用更改"
+        }) { return L("重试投放", "Retry") }
+        return state.session == .starting ? L("正在连接", "Connecting") : L("应用更改", "Apply Changes")
     }
 
     func update(_ snapshot: PanelSnapshot) {
@@ -106,7 +121,7 @@ final class SpeakerDesk: ObservableObject {
 
     func select(_ ids: Set<String>) {
         guard ids.isSubset(of: Set(state.speakers.map(\.id))) else {
-            notify("组合中有设备已断开，请连接后重试。", error: true)
+            notify(L("组合中有设备已断开，请连接后重试。", "A device in this group is missing. Reconnect it and try again."), error: true)
             return
         }
         draft.selected = ids
@@ -139,7 +154,7 @@ final class SpeakerDesk: ObservableObject {
         cancelPending()
         service.stop()
         update(service.snapshot())
-        notify("已停止投放")
+        notify(L("已停止投放", "Streaming stopped"))
         onAction?()
     }
 
@@ -187,24 +202,24 @@ final class SpeakerDesk: ObservableObject {
         let error = service.repairDevice(id)
         update(service.snapshot())
         if let error { notify(error, error: true) }
-        else { notify("已请求更新设备音量") }
+        else { notify(L("已请求更新设备音量", "Requested a device volume update")) }
     }
 
     func delay(_ speaker: Speaker, value: Int) -> String? {
         let error = service.setDelay(speaker.id, milliseconds: value)
         update(service.snapshot())
         guard error == nil else { return error }
-        let name = speaker.room == .television ? "其他设备等电视" : speaker.name
-        notify("\(name) 已设为 \(value) ms")
+        let name = speaker.room == .television ? L("其他设备等电视", "Wait for TV") : speaker.name
+        notify(L("\(name) 已设为 \(value) ms", "\(name) set to \(value) ms"))
         return nil
     }
 
     func saveGroup(named rawName: String) -> String? {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (1...30).contains(name.count) else { return "请输入 1 至 30 个字符的名称" }
-        guard !draft.selected.isEmpty else { return "请先选择设备" }
+        guard (1...30).contains(name.count) else { return L("请输入 1 至 30 个字符的名称", "Use a name with 1 to 30 characters.") }
+        guard !draft.selected.isEmpty else { return L("请先选择设备", "Select a device first.") }
         guard !groups.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            return "该名称已使用，请换一个名称"
+            return L("该名称已使用，请换一个名称", "This name is already in use.")
         }
         return storeGroups(groups + [DeskGroup(name: name, devices: draft.selected.sorted())])
     }
@@ -214,7 +229,7 @@ final class SpeakerDesk: ObservableObject {
     }
 
     private func storeGroups(_ value: [DeskGroup]) -> String? {
-        guard let data = try? JSONEncoder().encode(value) else { return "无法保存组合" }
+        guard let data = try? JSONEncoder().encode(value) else { return L("无法保存组合", "Could not save the group.") }
         defaults.set(data, forKey: groupsKey)
         groups = value
         return nil

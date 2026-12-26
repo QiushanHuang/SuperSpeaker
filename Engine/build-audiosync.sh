@@ -21,6 +21,7 @@ prepared=$(mktemp -d "$root/.build/prepare.XXXXXX")
 trap 'rm -rf -- "$prepared"' EXIT
 tar -xzf "$archive" --strip-components=1 -C "$prepared"
 python3 "$root/Engine/prepare-audiosync.py" "$prepared"
+python3 "$root/Engine/localize-engine.py" "$prepared"
 python3 "$root/Engine/idle-airplay.py" "$prepared"
 /usr/bin/rsync -rc --exclude=.build --exclude=target "$prepared/" "$source_root/"
 cd "$source_root"

@@ -42,7 +42,7 @@ final class HouseholdTV {
     private var discovery: TVCommandLifetime?
     private var cadence = TVDiscoveryCadence()
     var onChange: (() -> Void)?
-    private var message: String?
+    private var message: TVText?
     private var phase: SpeakerPhase = .offline
     private var percent = UserDefaults.standard.object(forKey: volumeKey) as? Int
     private var volumeCommand: TVCommandLifetime?
@@ -67,7 +67,7 @@ final class HouseholdTV {
         return Speaker(id: room.id, name: HomeProfile.current.name(room), kind: .television, available: renderer != nil,
                        phase: renderer == nil ? .offline : phase, volume: percent,
                        volumeAdjustable: phase == .active, transport: room.transport,
-                       detail: message ?? (renderer == nil ? room.offlineHint : ""), room: room,
+                       detail: message?.localized ?? (renderer == nil ? room.offlineHint : ""), room: room,
                        sync: SpeakerSync(value: Int(groupHoldMs.rounded()), minimum: 0, maximum: 20_000))
     }
 
@@ -147,17 +147,17 @@ final class HouseholdTV {
             message = nil
         case .waitingForAudio:
             phase = .connecting
-            message = "电视在等待音源继续播放"
+            message = TVText("电视在等待音源继续播放", "The TV is waiting for audio to resume.")
         case .pausedAtReceiver:
             phase = .connecting
-            message = "电视已暂停，可用遥控器继续播放"
+            message = TVText("电视已暂停，可用遥控器继续播放", "TV paused. Resume with the TV remote.")
         case .connecting:
             phase = .connecting
-            if transport == "ERROR_OCCURRED" { message = "电视报告播放异常，正在等待恢复" }
-            else { message = delivering ? "电视正在读取音频，等待电视确认播放" : "正在等待电视取流" }
+            if transport == "ERROR_OCCURRED" { message = TVText("电视报告播放异常，正在等待恢复", "The TV reported a playback error. Waiting for recovery.") }
+            else { message = delivering ? TVText("电视正在读取音频，等待电视确认播放", "The TV is receiving data. Waiting for playback confirmation.") : TVText("正在等待电视取流", "Waiting for the TV to fetch audio.") }
         case .failed(let offline):
-            let message = offline ? "电视连接已断开。请唤醒电视。"
-                : "电视未能继续播放。可刷新设备后重新投放。"
+            let message = offline ? TVText("电视连接已断开。请唤醒电视。", "TV disconnected. Wake the TV and try again.")
+                : TVText("电视未能继续播放。可刷新设备后重新投放。", "TV playback stopped. Refresh devices and try again.")
             fail(message, playback: playback, offline: offline)
         case nil:
             break
@@ -189,7 +189,7 @@ final class HouseholdTV {
         let playback = Playback(renderer: renderer, onClosed: closeSource)
         self.playback = playback
         phase = .connecting
-        message = "电视正在缓冲"
+        message = TVText("电视正在缓冲", "TV buffering")
         let stream = pcm.clear()
         recording.store(true, ordering: .releasing)
         notifyChange(since: before)
@@ -200,7 +200,7 @@ final class HouseholdTV {
             DispatchQueue.main.async {
                 guard let self, let playback, self.playback === playback else { return }
                 guard let origin else {
-                    self.fail("电视没有收到音频。开始播放音源后重试。", playback: playback)
+                    self.fail(TVText("电视没有收到音频。开始播放音源后重试。", "No audio reached the TV. Start the source and try again."), playback: playback)
                     return
                 }
                 self.begin(playback, origin: origin)
@@ -208,7 +208,7 @@ final class HouseholdTV {
         }
     }
 
-    private func close(error: String? = nil, offline: Bool = false) {
+    private func close(error: TVText? = nil, offline: Bool = false) {
         guard let playback else { return }
         let before = panelSpeaker
         self.playback = nil
@@ -243,21 +243,21 @@ final class HouseholdTV {
             playback.streamer = server
             server.start(encoderFailed: { [weak self, weak playback] in
                 DispatchQueue.main.async {
-                    if let playback { self?.fail("电视音频编码已中断，请重新投放。", playback: playback) }
+                    if let playback { self?.fail(TVText("电视音频编码已中断，请重新投放。", "The TV encoder stopped. Start streaming again."), playback: playback) }
                 }
             }) { [weak self, weak playback] result in
                 DispatchQueue.main.async {
                     guard let self, let playback, self.playback === playback else { return }
                     switch result {
                     case .failure:
-                        self.fail("电视音频服务无法启动，请重新投放。", playback: playback)
+                        self.fail(TVText("电视音频服务无法启动，请重新投放。", "The TV stream could not start. Try again."), playback: playback)
                     case .success(let address):
                         self.announce(address, playback: playback)
                     }
                 }
             }
         } catch {
-            fail((error as? TVError)?.errorDescription ?? "无法建立电视音频服务。", playback: playback)
+            fail((error as? TVError)?.descriptionPair ?? TVText("无法建立电视音频服务。", "Could not create the TV stream."), playback: playback)
         }
     }
 
@@ -275,20 +275,20 @@ final class HouseholdTV {
                     playback.health = TVPlaybackHealth(announcedAt: self.now)
                     tvLog.notice("Renderer acknowledged the media URL and Play")
                 } else {
-                    self.fail("电视未能开始 DLNA 播放。", playback: playback)
+                    self.fail(TVText("电视未能开始 DLNA 播放。", "The TV could not start DLNA playback."), playback: playback)
                 }
             }
         }
     }
 
-    private func fail(_ text: String, playback: Playback, offline: Bool = false) {
+    private func fail(_ text: TVText, playback: Playback, offline: Bool = false) {
         guard self.playback === playback else { return }
         close(error: text, offline: offline)
-        tvLog.error("\(text, privacy: .public)")
+        tvLog.error("\(text.localized, privacy: .public)")
     }
 
     func setVolume(_ value: Int, completion: @escaping (String?) -> Void) {
-        guard let playback, phase == .active else { completion("电视接通后可调节音量。"); return }
+        guard let playback, phase == .active else { completion(L("电视接通后可调节音量。", "Volume is available once TV playback starts.")); return }
         volumeCommand?.cancel()
         let command = TVCommandLifetime()
         volumeCommand = command
@@ -296,14 +296,14 @@ final class HouseholdTV {
         let done: (Int?) -> Void = { [weak self] checked in
             DispatchQueue.main.async {
                 guard let self, self.volumeCommand === command else {
-                    completion("电视音量操作已取消。")
+                    completion(L("电视音量操作已取消。", "TV volume change canceled."))
                     return
                 }
                 self.volumeCommand = nil
                 if let checked { self.noteVolume(checked) }
                 if checked == value { completion(nil) }
-                else if let checked { completion("电视当前回报 \(checked)% 音量。") }
-                else { completion("电视未确认该音量，请重试。") }
+                else if let checked { completion(L("电视当前回报 \(checked)% 音量。", "The TV reports a volume of \(checked)%.")) }
+                else { completion(L("电视未确认该音量，请重试。", "The TV did not confirm the volume. Try again.")) }
             }
         }
         control.async { [weak self] in
@@ -373,7 +373,7 @@ struct TVRenderer {
     func play(_ uri: String, lifetime: TVCommandLifetime) throws {
         guard lifetime.isCurrent else { throw CancellationError() }
         let didl = """
-        <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>超级音箱</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:audio/mpegurl:*">\(Self.escape(uri))</res></item></DIDL-Lite>
+        <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>\(L("超级音箱", "SuperSpeaker"))</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:audio/mpegurl:*">\(Self.escape(uri))</res></item></DIDL-Lite>
         """
         _ = try action(transport, Self.transportType, "SetAVTransportURI",
                        "<CurrentURI>\(Self.escape(uri))</CurrentURI><CurrentURIMetaData>\(Self.escape(didl))</CurrentURIMetaData>")
@@ -474,10 +474,12 @@ struct TVRenderer {
 enum TVError: LocalizedError {
     case unavailable, encoderMissing
 
-    var errorDescription: String? {
+    var errorDescription: String? { descriptionPair.localized }
+
+    var descriptionPair: TVText {
         switch self {
-        case .unavailable: "电视音频服务暂不可用。"
-        case .encoderMissing: "应用缺少电视编码器，请更换完整的超级音箱应用包。"
+        case .unavailable: TVText("电视音频服务暂不可用。", "TV streaming is temporarily unavailable.")
+        case .encoderMissing: TVText("应用缺少电视编码器，请更换完整的超级音箱应用包。", "The TV encoder is missing. Reinstall the complete SuperSpeaker app.")
         }
     }
 }

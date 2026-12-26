@@ -12,12 +12,13 @@ check() {
     xcrun swiftc "${flags[@]}" "$@" "Tests/$target.swift" -o ".build/checks/$target"
     ".build/checks/$target"
 }
-check RoutingChecks Sources/Routing.swift
-check PanelChecks Sources/{Routing,PanelLogic}.swift
-check NativePanelChecks Sources/{Routing,PanelLogic,SpeakerDesk,DeskView}.swift
+check LanguageChecks Sources/{Routing,DeskLanguage}.swift
+check RoutingChecks Sources/{Routing,DeskLanguage}.swift
+check PanelChecks Sources/{Routing,DeskLanguage,PanelLogic}.swift
+check NativePanelChecks Sources/{Routing,DeskLanguage,PanelLogic,SpeakerDesk,DeskView}.swift
 check AirPlaySyncChecks Engine/AirPlaySyncBalance.swift
 check InputWatchChecks Engine/InputActivityWatch.swift
-check TVBackendChecks Sources/Routing.swift Engine/{TVPlaybackHealth,RedmiDLNA,RedmiHLS}.swift
+check TVBackendChecks Sources/{Routing,DeskLanguage}.swift Engine/{TVPlaybackHealth,RedmiDLNA,RedmiHLS}.swift
 python3 Tests/TVCommandChecks.py .build/checks/TVBackendChecks
 python3 Tests/HLSChecks.py "$app/Contents/Helpers/ffmpeg" .build/checks/TVBackendChecks
 codesign --verify --deep --strict "$app"

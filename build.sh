@@ -33,6 +33,7 @@ encoder="$root/.build/ffmpeg-8.0.3"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$notices/Sources" "$stage/AppIcon.iconset"
 
 cp "$root/Assets/Info.plist" "$contents/Info.plist"
+cp -R "$root"/Assets/{en,zh-Hans}.lproj "$resources/"
 binary=$(cat "$root/.build/panel-binary-path")
 cp "$binary" "$contents/MacOS/SuperSpeaker"
 cp "$encoder/ffmpeg" "$contents/Helpers/ffmpeg"
@@ -52,8 +53,8 @@ cp "$encoder/COPYING.LGPLv2.1" "$notices/FFmpeg-LGPL-2.1.txt"
 cp "$encoder/SuperSpeaker-build.txt" "$notices/FFmpeg-Build.txt"
 cp "$root/.build/downloads/"{audiosync-v0.9.4.tar.gz,ffmpeg-8.0.3.tar.xz} "$notices/Sources/"
 tar -czf "$notices/Sources/SuperSpeaker-Patches.tar.gz" \
-    LICENSE NOTICE.md README.md build.sh Assets/Info.plist Assets/Entitlements.plist Assets/RenderIcon.swift \
-    Engine/{build-audiosync.sh,build-ffmpeg.sh,prepare-audiosync.py,idle-airplay.py} Engine/*.swift \
+    LICENSE NOTICE.md README.md build.sh Assets/Info.plist Assets/Entitlements.plist Assets/RenderIcon.swift Assets/{en,zh-Hans}.lproj \
+    Engine/{build-audiosync.sh,build-ffmpeg.sh,prepare-audiosync.py,idle-airplay.py,localize-engine.py} Engine/*.swift \
     Sources/*.swift Tests/check.sh Tests/*.swift Tests/*.py
 cp README.md "$resources/使用说明.md"
 cp NOTICE.md "$notices/SuperSpeaker.md"

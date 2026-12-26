@@ -32,26 +32,26 @@ private extension Speaker {
     var primary: Bool { room != nil || kind == .bluetooth || kind == .airplay }
 
     var displayName: String {
-        if room == .mac && name == "MacBook Pro Speakers" { return "MacBook Pro 扬声器" }
+        if room == .mac && name == "MacBook Pro Speakers" { return L("MacBook Pro 扬声器", "MacBook Pro Speakers") }
         return name
     }
 
     var stateText: String {
-        if phase == .offline { return "离线" }
-        if phase == .interrupted { return "需重试" }
-        if phase == .connecting { return "连接中" }
-        if systemMuted { return "系统静音" }
-        if lowSystemVolume == 0 { return "系统音量为零" }
-        if volume == 0 { return "音量为零" }
+        if phase == .offline { return L("离线", "Offline") }
+        if phase == .interrupted { return L("需重试", "Retry needed") }
+        if phase == .connecting { return L("连接中", "Connecting") }
+        if systemMuted { return L("系统静音", "Muted in macOS") }
+        if lowSystemVolume == 0 { return L("系统音量为零", "System volume is zero") }
+        if volume == 0 { return L("音量为零", "Volume is zero") }
         if phase == .active {
-            if outputSignal == true { return "有输出信号" }
-            if outputSignal == false { return "暂未检测到信号" }
-            return "已接通"
+            if outputSignal == true { return L("有输出信号", "Signal detected") }
+            if outputSignal == false { return L("暂未检测到信号", "No recent signal") }
+            return L("已接通", "Connected")
         }
-        return "在线"
+        return L("在线", "Online")
     }
 
-    var adjustmentName: String { room == .television ? "其他设备等电视" : displayName + "同步偏移" }
+    var adjustmentName: String { room == .television ? L("其他设备等电视", "Wait for TV") : displayName + L("同步偏移", " sync offset") }
 }
 
 struct SpeakerDeskView: View {
@@ -73,12 +73,12 @@ struct SpeakerDeskView: View {
                             inlineNotice(error, network: false)
                         }
                         if desk.draft.source == "phone" {
-                            Text("在 iPhone 的隔空播放列表里选择这台 Mac。")
+                            Text(L("在 iPhone 的隔空播放列表里选择这台 Mac。", "Choose this Mac in the AirPlay list on your iPhone."))
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         controls(compact)
                         if desk.syncMode {
-                            Label("音箱晚响就减小偏移，电视晚响就增大其他设备的等待时间。", systemImage: "clock")
+                            Label(L("音箱晚响就减小偏移，电视晚响就增大其他设备的等待时间。", "If a speaker is late, reduce its offset. If the TV is late, increase Wait for TV."), systemImage: "clock")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         devices(desk.state.speakers.filter { $0.primary }, compact: compact)
@@ -96,17 +96,18 @@ struct SpeakerDeskView: View {
             .background(Palette.canvas)
         }
         .tint(Palette.accent)
+        .environment(\.locale, Locale(identifier: DeskLanguage.active.rawValue))
         .sheet(isPresented: $naming) { SaveGroupView(desk: desk) }
-        .alert("移除组合「\(removing?.name ?? "")」？", isPresented: Binding(
+        .alert(L("移除组合「\(removing?.name ?? "")」？", "Remove “\(removing?.name ?? "")”?"), isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { group in
-            Button("移除", role: .destructive) { desk.forget(group) }
-            Button("取消", role: .cancel) {}
-        } message: { _ in Text("只移除保存的设备组合，当前投放会继续。") }
+            Button(L("移除", "Remove"), role: .destructive) { desk.forget(group) }
+            Button(L("取消", "Cancel"), role: .cancel) {}
+        } message: { _ in Text(L("只移除保存的设备组合，当前投放会继续。", "This removes the saved group. The current session will continue.")) }
     }
 
     private func deskHeader(_ compact: Bool) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: compact ? 6 : 12) {
             SourceMenu(desk: desk)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !compact || desk.state.canStop {
@@ -117,7 +118,7 @@ struct SpeakerDeskView: View {
                     }
                     if desk.state.canStop && desk.draft.source != desk.state.sourceID {
                         let current = desk.state.sources.first { $0.id == desk.state.sourceID }?.name
-                        Text(current ?? "音源不可用").font(.caption).foregroundStyle(.secondary)
+                        Text(current ?? L("音源不可用", "Source unavailable")).font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1).frame(maxWidth: compact ? 98 : 180, alignment: .trailing)
                     }
                 }
@@ -128,11 +129,23 @@ struct SpeakerDeskView: View {
                 else { Image(systemName: "arrow.clockwise").frame(width: 27, height: 30) }
             }
             .buttonStyle(.plain).disabled(desk.refreshing)
-            .help("刷新设备  ⌘R").accessibilityLabel("刷新设备")
+            .help(L("刷新设备  ⌘R", "Refresh Devices  ⌘R")).accessibilityLabel(L("刷新设备", "Refresh Devices"))
+            Menu {
+                Picker(L("语言", "Language"), selection: Binding(get: { desk.language }, set: desk.setLanguage)) {
+                    ForEach(DeskLanguage.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
+                }.pickerStyle(.inline)
+            } label: {
+                Image(systemName: "globe").frame(width: 27, height: 30)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help(L("界面语言", "Interface language")).accessibilityLabel(L("语言", "Language"))
+            .accessibilityValue(desk.language.title)
             Button { desk.showHelp.toggle() } label: {
                 Image(systemName: "questionmark.circle").frame(width: 27, height: 30)
             }
-            .buttonStyle(.plain).help("帮助与诊断").accessibilityLabel("帮助与诊断")
+            .buttonStyle(.plain).help(L("帮助与诊断", "Help & Diagnostics")).accessibilityLabel(L("帮助与诊断", "Help & Diagnostics"))
             .popover(isPresented: $desk.showHelp, arrowEdge: .bottom) { DeskHelp(desk: desk) }
         }
         .font(.system(size: 16, weight: .medium))
@@ -152,50 +165,49 @@ struct SpeakerDeskView: View {
 
     private var headerState: String {
         switch desk.state.session {
-        case .idle: "待投放"
-        case .starting: "正在启动"
-        case .interrupted: "投放中断"
-        case .waiting: desk.state.inputSignal ? "连接中" : "等待音频"
-        case .playing, .partial: desk.state.inputSignal ? "已收到音频" : "等待音频"
+        case .idle: L("待投放", "Ready")
+        case .starting: L("正在启动", "Starting")
+        case .interrupted: L("投放中断", "Interrupted")
+        case .waiting: desk.state.inputSignal ? L("连接中", "Connecting") : L("等待音频", "Waiting for audio")
+        case .playing, .partial: desk.state.inputSignal ? L("已收到音频", "Receiving audio") : L("等待音频", "Waiting for audio")
         }
     }
 
     private func controls(_ compact: Bool) -> some View {
         HStack(spacing: 9) {
-            Picker("控制模式", selection: $desk.syncMode) {
-                Text("播放设备").tag(false)
-                Text("同步调整").tag(true)
+            Picker(L("控制模式", "Control mode"), selection: $desk.syncMode) {
+                Text(L("播放设备", "Outputs")).tag(false)
+                Text(L("同步调整", "Sync")).tag(true)
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: compact ? 168 : 194)
-            .accessibilityLabel("控制模式")
+            .pickerStyle(.segmented).labelsHidden().frame(width: compact ? 144 : 194)
             Spacer(minLength: 0)
             if !desk.syncMode {
                 let bluetooth = desk.state.speakers.filter { $0.kind == .bluetooth }
                 if let portable = bluetooth.first(where: { $0.room == .portable }) ?? (bluetooth.count == 1 ? bluetooth.first : nil) {
-                    quickGroup("本机与蓝牙", ids: [Room.mac.id, portable.id])
+                    quickGroup(L("本机与蓝牙", "Mac + Bluetooth"), ids: [Room.mac.id, portable.id])
                 }
                 let pinned = Set(desk.state.speakers.filter { $0.room != nil }.map(\.id))
-                if pinned.count > 1 { quickGroup("全屋", ids: pinned) }
+                if pinned.count > 1 { quickGroup(L("全屋", "Home"), ids: pinned) }
                 Menu {
-                    Button("仅本机") { desk.select([Room.mac.id]) }
+                    Button(L("仅本机", "This Mac Only")) { desk.select([Room.mac.id]) }
                     if !desk.groups.isEmpty {
                         Divider()
                         ForEach(desk.groups) { group in
                             Button(group.name) { desk.select(Set(group.devices)) }
                         }
-                        Menu("移除已存组合") {
+                        Menu(L("移除已存组合", "Remove Saved Group")) {
                             ForEach(desk.groups) { group in
                                 Button(group.name) { removing = group }
                             }
                         }
                     }
                     Divider()
-                    Button("保存当前组合…") { naming = true }
+                    Button(L("保存当前组合…", "Save Current Group…")) { naming = true }
                         .disabled(desk.draft.selected.isEmpty)
-                } label: { Label("组合", systemImage: "square.stack") }
-                .fixedSize().help("保存或选择设备组合")
+                } label: { Label(L("组合", "Groups"), systemImage: "square.stack") }
+                .fixedSize().help(L("保存或选择设备组合", "Save or select a group"))
             } else {
-                Text("单位 · 毫秒").foregroundStyle(.secondary).font(.callout)
+                Text(L("单位 · 毫秒", "Milliseconds (ms)")).foregroundStyle(.secondary).font(.callout)
             }
         }
         .frame(minHeight: 29)
@@ -209,7 +221,7 @@ struct SpeakerDeskView: View {
                 .background(chosen ? Palette.accent.opacity(0.12) : Palette.surface, in: Capsule())
                 .overlay(Capsule().stroke(chosen ? Palette.accent.opacity(0.5) : Palette.border, lineWidth: 0.7))
         }
-        .buttonStyle(.plain).fixedSize().accessibilityValue(chosen ? "已选" : "未选")
+        .buttonStyle(.plain).fixedSize().accessibilityValue(chosen ? L("已选", "Selected") : L("未选", "Not selected"))
     }
 
     private func otherDevices(_ others: [Speaker], compact: Bool) -> some View {
@@ -219,8 +231,8 @@ struct SpeakerDeskView: View {
                 HStack {
                     Image(systemName: desk.showOther ? "chevron.down" : "chevron.right")
                         .font(.caption.weight(.bold)).frame(width: 12)
-                    Text("其他设备").fontWeight(.medium)
-                    Text(selected > 0 ? "已选 \(selected) / \(others.count)" : "\(others.count)").monospacedDigit()
+                    Text(L("其他设备", "Other Devices")).fontWeight(.medium)
+                    Text(selected > 0 ? L("已选 \(selected) / \(others.count)", "\(selected) of \(others.count) selected") : "\(others.count)").monospacedDigit()
                 }.foregroundStyle(.secondary).padding(.vertical, 4)
             }.buttonStyle(.plain)
             if desk.showOther { devices(others, compact: compact) }
@@ -232,7 +244,7 @@ struct SpeakerDeskView: View {
             ForEach(items, id: \.id) { speaker in
                 if items.first?.id != speaker.id { Divider().padding(.leading, compact ? 12 : 18) }
                 let selected = desk.draft.selected.contains(speaker.id)
-                DeskDeviceRow(desk: desk, speaker: speaker, compact: compact, syncMode: desk.syncMode,
+                DeskDeviceRow(desk: desk, speaker: speaker, language: DeskLanguage.active, compact: compact, syncMode: desk.syncMode,
                               selected: selected, pending: selected != desk.state.target.contains(speaker.id),
                               hasSession: desk.state.canStop, pendingVolume: desk.saving[speaker.id])
                     .equatable()
@@ -247,8 +259,8 @@ struct SpeakerDeskView: View {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
             Text(message).font(.callout).lineLimit(3).help(message)
             Spacer(minLength: 0)
-            if network { Button("启用局域网发现") { desk.rescan(allowNetwork: true) } }
-            else { Button("查看详情") { desk.showHelp = true } }
+            if network { Button(L("启用局域网发现", "Enable Discovery")) { desk.rescan(allowNetwork: true) } }
+            else { Button(L("查看详情", "Details")) { desk.showHelp = true } }
         }
     }
 
@@ -263,20 +275,20 @@ struct SpeakerDeskView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if desk.hasEdits {
-                Button("撤销更改") { desk.undoEdits() }.buttonStyle(.link)
+                Button(L("撤销更改", "Revert")) { desk.undoEdits() }.buttonStyle(.link)
             }
             if desk.state.canStop {
-                Button("停止投放") { desk.stop() }.help("停止投放  ⌘.")
+                Button(L("停止投放", "Stop Streaming")) { desk.stop() }.help(L("停止投放  ⌘.", "Stop Streaming  ⌘."))
             }
             if desk.hasEdits || !desk.state.canStop || desk.draft.canApply(to: desk.state) {
                 Button(desk.applyTitle) { desk.apply() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!desk.draft.canApply(to: desk.state))
                     .keyboardShortcut(.return, modifiers: .command)
-                    .help("应用音源和设备组合  ⌘Return")
+                    .help(L("应用音源和设备组合  ⌘Return", "Apply source and group  ⌘Return"))
             }
         }
-        .controlSize(.large)
+        .controlSize(compact ? .regular : .large)
         .padding(.horizontal, compact ? 14 : 22)
         .frame(minHeight: 64)
         .background(Palette.surface)
@@ -299,7 +311,7 @@ private struct SourceMenu: View {
                                                startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(desk.draft.source == desk.state.sourceID ? "声音来源" : "待切换音源")
+                    Text(desk.draft.source == desk.state.sourceID ? L("声音来源", "Audio Source") : L("待切换音源", "Pending Source"))
                         .font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 7) {
                         Text(desk.sourceName).lineLimit(1).font(.system(size: 18, weight: .semibold))
@@ -310,7 +322,7 @@ private struct SourceMenu: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $choosing, arrowEdge: .bottom) { SourcePickerList(desk: desk) }
-        .accessibilityLabel("声音来源").accessibilityValue(desk.sourceName)
+        .accessibilityLabel(L("声音来源", "Audio Source")).accessibilityValue(desk.sourceName)
     }
 
 }
@@ -328,10 +340,10 @@ private struct SourcePickerList: View {
                 choice(source)
             }
             Divider().padding(.vertical, 4)
-            Text("仅投放一个应用").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-            TextField("搜索正在运行的应用", text: $query).textFieldStyle(.roundedBorder)
+            Text(L("仅投放一个应用", "Stream a Single App")).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            TextField(L("搜索正在运行的应用", "Search running apps"), text: $query).textFieldStyle(.roundedBorder)
             if matches.isEmpty {
-                Text(query.isEmpty ? "打开音乐应用后即可选择" : "未找到匹配的应用")
+                Text(query.isEmpty ? L("打开音乐应用后即可选择", "Open a music app to select it here.") : L("未找到匹配的应用", "No matching apps"))
                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 8)
             } else {
                 ScrollView {
@@ -369,6 +381,7 @@ private struct SourcePickerList: View {
 private struct DeskDeviceRow: View, Equatable {
     let desk: SpeakerDesk
     let speaker: Speaker
+    let language: DeskLanguage
     let compact: Bool
     let syncMode: Bool
     let selected: Bool
@@ -380,7 +393,7 @@ private struct DeskDeviceRow: View, Equatable {
     @FocusState private var focusedDelay: Bool
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.desk === rhs.desk && lhs.speaker == rhs.speaker && lhs.compact == rhs.compact
+        lhs.desk === rhs.desk && lhs.speaker == rhs.speaker && lhs.language == rhs.language && lhs.compact == rhs.compact
             && lhs.syncMode == rhs.syncMode && lhs.selected == rhs.selected && lhs.pending == rhs.pending
             && lhs.hasSession == rhs.hasSession && lhs.pendingVolume == rhs.pendingVolume
     }
@@ -403,7 +416,7 @@ private struct DeskDeviceRow: View, Equatable {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                     Text(hardwareDescription(speaker))
-                    Button(speaker.systemMuted ? "解除系统静音" : "设为 30%") { desk.repair(speaker.id) }
+                    Button(speaker.systemMuted ? L("解除系统静音", "Unmute in macOS") : L("设为 30%", "Set to 30%")) { desk.repair(speaker.id) }
                         .controlSize(.small)
                 }.font(.callout)
             }
@@ -412,12 +425,18 @@ private struct DeskDeviceRow: View, Equatable {
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
         }
+        .onChange(of: language) {
+            // A pending numerical edit stays intact across a language change.
+            if errorText != nil, let sync = speaker.sync, let edit, sync.parse(edit) == nil {
+                errorText = invalidDelay(sync)
+            } else { errorText = nil }
+        }
         .padding(.horizontal, compact ? 12 : 17)
         .padding(.vertical, 9)
         .contextMenu {
-            Button("只选这台") { desk.select([speaker.id]) }.disabled(!speaker.available)
+            Button(L("只选这台", "Select Only This Device")) { desk.select([speaker.id]) }.disabled(!speaker.available)
             if speaker.sync != nil {
-                Button("调整同步…") {
+                Button(L("调整同步…", "Adjust Sync…")) {
                     desk.syncMode = true
                     DispatchQueue.main.async { focusedDelay = true }
                 }
@@ -426,8 +445,8 @@ private struct DeskDeviceRow: View, Equatable {
     }
 
     private func hardwareDescription(_ speaker: Speaker) -> String {
-        if speaker.systemMuted { return "macOS 已将此输出静音" }
-        return "系统设备音量仅 \(speaker.lowSystemVolume ?? 0)%"
+        if speaker.systemMuted { return L("macOS 已将此输出静音", "This output is muted in macOS.") }
+        return L("系统设备音量仅 \(speaker.lowSystemVolume ?? 0)%", "System output volume is \(speaker.lowSystemVolume ?? 0)%.")
     }
 
     private func deviceIdentity(_ speaker: Speaker, compact: Bool) -> some View {
@@ -463,7 +482,8 @@ private struct DeskDeviceRow: View, Equatable {
                                           ? Color.orange : .green).frame(width: 6, height: 6)
                         }
                         Text(metadata(speaker, pending: pending, chosen: chosen))
-                            .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -471,8 +491,8 @@ private struct DeskDeviceRow: View, Equatable {
         }
         .buttonStyle(.plain)
         .allowsHitTesting(!syncMode)
-        .accessibilityLabel(speaker.displayName + "，" + metadata(speaker, pending: pending, chosen: chosen))
-        .accessibilityValue(chosen ? "已选" : "未选")
+        .accessibilityLabel(speaker.displayName + L("，", ", ") + metadata(speaker, pending: pending, chosen: chosen))
+        .accessibilityValue(chosen ? L("已选", "Selected") : L("未选", "Not selected"))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityRemoveTraits(syncMode ? .isButton : [])
         .help(speaker.available ? speaker.displayName : speaker.detail)
@@ -480,9 +500,9 @@ private struct DeskDeviceRow: View, Equatable {
 
     private func metadata(_ speaker: Speaker, pending: Bool, chosen: Bool) -> String {
         var parts = [speaker.transport, speaker.stateText]
-        if pending { parts.append(chosen ? "待加入" : "待移除") }
-        else if speaker.room == .television && syncMode { parts.append("其他设备等待") }
-        else if !speaker.available && chosen && hasSession { parts.append("等待上线") }
+        if pending { parts.append(chosen ? L("待加入", "To add") : L("待移除", "To remove")) }
+        else if speaker.room == .television && syncMode { parts.append(L("其他设备等待", "Other outputs wait")) }
+        else if !speaker.available && chosen && hasSession { parts.append(L("等待上线", "Waiting to reconnect")) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -494,37 +514,41 @@ private struct DeskDeviceRow: View, Equatable {
             let amount = speaker.room == .television ? 250 : 20
             let label = speaker.adjustmentName
             HStack(spacing: compact ? 5 : 8) {
-                if !compact && speaker.room == .television { Text("等电视").foregroundStyle(.secondary) }
+                if !compact && speaker.room == .television { Text(L("等电视", "Wait for TV")).foregroundStyle(.secondary) }
                 Button { commit(speaker, value: sync.step(input.wrappedValue, by: -amount)) } label: {
                     Image(systemName: "minus").frame(width: 14, height: 18)
-                }.accessibilityLabel("\(label)减少 \(amount) 毫秒")
-                TextField("毫秒", text: input)
+                }.accessibilityLabel(L("\(label)减少 \(amount) 毫秒", "Decrease \(label) by \(amount) milliseconds"))
+                TextField(L("毫秒", "ms"), text: input)
                     .textFieldStyle(.roundedBorder).monospacedDigit().multilineTextAlignment(.trailing)
                     .frame(width: compact ? 68 : 80)
                     .focused($focusedDelay)
-                    .accessibilityLabel(label + "（毫秒）")
+                    .accessibilityLabel(label + L("（毫秒）", " (milliseconds)"))
                     .onSubmit { commit(speaker, value: sync.parse(input.wrappedValue)) }
                     .onExitCommand { edit = nil; errorText = nil; focusedDelay = false }
-                    .help("已设 \(sync.value) ms，范围 \(sync.minimum) 至 \(sync.maximum) ms")
+                    .help(L("已设 \(sync.value) ms，范围 \(sync.minimum) 至 \(sync.maximum) ms", "Current offset \(sync.value) ms. Range \(sync.minimum) to \(sync.maximum) ms."))
                 Button { commit(speaker, value: sync.step(input.wrappedValue, by: amount)) } label: {
                     Image(systemName: "plus").frame(width: 14, height: 18)
-                }.accessibilityLabel("\(label)增加 \(amount) 毫秒")
-                Button("应用") { commit(speaker, value: sync.parse(input.wrappedValue)) }
+                }.accessibilityLabel(L("\(label)增加 \(amount) 毫秒", "Increase \(label) by \(amount) milliseconds"))
+                Button(L("应用", "Apply")) { commit(speaker, value: sync.parse(input.wrappedValue)) }
                     .disabled(edit == nil)
-                    .accessibilityLabel("应用" + label)
+                    .accessibilityLabel(L("应用" + label, "Apply " + label))
             }
             .fixedSize()
             .disabled(!speaker.available && speaker.room != .television)
         } else {
-            Text(speaker.kind == .mac ? "同步参考 · 0 ms" : speaker.available ? "不支持调整" : "上线后可调")
+            Text(speaker.kind == .mac ? L("同步参考 · 0 ms", "Reference · 0 ms") : speaker.available ? L("不支持调整", "Fixed timing") : L("上线后可调", "Connect to adjust"))
                 .font(.callout).foregroundStyle(.secondary)
         }
+    }
+
+    private func invalidDelay(_ sync: SpeakerSync) -> String {
+        L("请输入 \(sync.minimum) 至 \(sync.maximum) 之间的整数毫秒值", "Enter a whole number from \(sync.minimum) to \(sync.maximum) ms.")
     }
 
     private func commit(_ device: Speaker, value: Int?) {
         guard let sync = device.sync else { return }
         guard let value else {
-            errorText = "请输入 \(sync.minimum) 至 \(sync.maximum) 之间的整数毫秒值"
+            errorText = invalidDelay(sync)
             return
         }
         let error = desk.delay(device, value: value)
@@ -543,12 +567,12 @@ private struct SpeakerVolume: View {
 
     var body: some View {
         if !device.available {
-            Text(device.detail.isEmpty ? "设备已离线" : device.detail)
+            Text(device.detail.isEmpty ? L("设备已离线", "Device offline") : device.detail)
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 .lineLimit(2).help(device.detail)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else if !device.volumeAdjustable || device.volume == nil {
-            Text(device.room == .television ? "电视开始播放后可调音量" : "设备音量固定")
+            Text(device.room == .television ? L("电视开始播放后可调音量", "Volume available during TV playback") : L("设备音量固定", "Fixed volume"))
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
@@ -561,15 +585,15 @@ private struct SpeakerVolume: View {
                         .font(.system(size: 15)).frame(width: 25, height: 28)
                         .foregroundStyle(muted ? Color.orange : Color.secondary)
                 }
-                .buttonStyle(.plain).help(muted ? "恢复音量" : "设为静音")
-                .accessibilityLabel(device.displayName + (muted ? "恢复音量" : "静音"))
+                .buttonStyle(.plain).help(muted ? L("恢复音量", "Restore volume") : L("设为静音", "Mute"))
+                .accessibilityLabel(L(device.displayName + (muted ? "恢复音量" : "静音"), (muted ? "Restore volume for " : "Mute ") + device.displayName))
                 Slider(value: Binding(get: { Double(gesture.previewValue ?? pending ?? device.volume ?? 0) },
                                       set: { adjust(Int($0.rounded())) }),
                        in: 0...100, onEditingChanged: edit)
-                    .accessibilityLabel(device.displayName + "音量")
+                    .accessibilityLabel(device.displayName + L("音量", " volume"))
                     .accessibilityValue("\(percent)%")
                 if busy {
-                    ProgressView().controlSize(.small).frame(width: 40).accessibilityLabel("等待设备确认")
+                    ProgressView().controlSize(.small).frame(width: 40).accessibilityLabel(L("等待设备确认", "Waiting for device confirmation"))
                 } else {
                     Text("\(percent)%").monospacedDigit().font(.callout).frame(width: 40, alignment: .trailing)
                 }
@@ -609,17 +633,18 @@ private struct SaveGroupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("保存设备组合").font(.title3.bold())
+            Text(L("保存设备组合", "Save Speaker Group")).font(.title3.bold())
             Text(desk.state.speakers.filter { desk.draft.selected.contains($0.id) }
-                .map(\.displayName).joined(separator: "、")).font(.callout).foregroundStyle(.secondary)
-            TextField("组合名称", text: $name).textFieldStyle(.roundedBorder).onSubmit(save)
+                .map(\.displayName).joined(separator: L("、", ", "))).font(.callout).foregroundStyle(.secondary)
+            TextField(L("组合名称", "Group name"), text: $name).textFieldStyle(.roundedBorder).onSubmit(save)
             if let error { Text(error).foregroundStyle(.red) }
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存", action: save).keyboardShortcut(.defaultAction)
+                Button(L("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("保存", "Save"), action: save).keyboardShortcut(.defaultAction)
             }
         }.padding(22).frame(width: 350)
+        .onChange(of: desk.language) { error = nil }
     }
 
     private func save() {
@@ -634,7 +659,7 @@ private struct DeskHelp: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("帮助与诊断").font(.title3.bold())
+                Text(L("帮助与诊断", "Help & Diagnostics")).font(.title3.bold())
                 if !desk.state.hint.isEmpty { Text(desk.state.hint) }
                 ForEach(desk.state.diagnostics.indices, id: \.self) { i in
                     Text(desk.state.diagnostics[i]).textSelection(.enabled)
@@ -648,11 +673,11 @@ private struct DeskHelp: View {
                     }
                 }
                 Divider()
-                helpSection("切换音源与设备", "在顶部选 Mac 全部声音、单个运行中的应用或 iPhone。勾选并应用后生效。离线成员上线时会尝试加入。")
-                helpSection("已连接却听不到", "先检查音源是否播放、设备是否静音。输出信号只说明本机已向设备提交音频。蓝牙音箱仍无声时，可断开其他音源后重新连接。")
-                helpSection("手动对齐", "先选两台设备，站在距离相近的位置听鼓点。普通音箱晚响就减小偏移，早响就增大。电视晚响时增大其他设备的等待时间。时差持续变化时先检查连接。")
-                helpSection("权限", "系统音频和局域网访问由 macOS 管理。可在「隐私与安全性」里核对超级音箱的授权。")
-                helpSection("快捷键", "⌘R 刷新设备     ⌘Return 应用分组     ⌘. 停止投放")
+                helpSection(L("切换音源与设备", "Sources and outputs"), L("在顶部选 Mac 全部声音、单个运行中的应用或 iPhone。勾选并应用后生效。离线成员上线时会尝试加入。", "Choose All Mac Audio, a running app or iPhone at the top. Select outputs and apply your changes. Offline members will try to join when they reconnect."))
+                helpSection(L("已连接却听不到", "Connected but silent"), L("先检查音源是否播放、设备是否静音。输出信号只说明本机已向设备提交音频。蓝牙音箱仍无声时，可断开其他音源后重新连接。", "Check playback, volume and mute. An output signal confirms that the Mac sent audio. If a Bluetooth speaker is silent, disconnect other sources and reconnect it."))
+                helpSection(L("手动对齐", "Manual sync"), L("先选两台设备，站在距离相近的位置听鼓点。普通音箱晚响就减小偏移，早响就增大。电视晚响时增大其他设备的等待时间。时差持续变化时先检查连接。", "Compare two speakers from a similar distance. Reduce the offset for a late speaker or increase it for an early one. If the TV is late, increase Wait for TV. Check the connection if the timing drifts."))
+                helpSection(L("权限", "Permissions"), L("系统音频和局域网访问由 macOS 管理。可在「隐私与安全性」里核对超级音箱的授权。", "Review SuperSpeaker’s system audio and local network access in System Settings → Privacy & Security."))
+                helpSection(L("快捷键", "Keyboard shortcuts"), L("⌘R 刷新设备     ⌘Return 应用分组     ⌘. 停止投放", "⌘R  Refresh devices\n⌘Return  Apply group\n⌘.  Stop streaming"))
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
         }.frame(width: 380, height: 435)
     }

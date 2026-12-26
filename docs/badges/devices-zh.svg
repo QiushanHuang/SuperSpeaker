@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="109" height="28" viewBox="0 0 109 28" role="img" aria-label="设备与电视">
+  <title>设备与电视</title>
+  <rect width="109" height="28" rx="7" fill="#285367"/>
+  <text x="47.0" y="18.5" text-anchor="middle" fill="#fff" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">设备与电视</text>
+  <path d="M1 6h10 M6 1l5 5-5 5" transform="translate(87 8)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

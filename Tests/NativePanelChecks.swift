@@ -5,16 +5,16 @@ import SwiftUI
 private final class TestRouter: DeskRouting {
     var devices = Household.complete([
         Speaker(id: "mac", name: "MacBook Pro Speakers", kind: .mac, available: true, volume: 22,
-                transport: "内置扬声器", room: .mac),
-        Speaker(id: "sony", name: "随身蓝牙音箱", kind: .bluetooth, available: true, volume: 21,
-                transport: "蓝牙", room: .portable, sync: .init(value: -40, minimum: -2000, maximum: 20000)),
-        Speaker(id: "sound", name: "客厅音箱", kind: .airplay, available: true, volume: 18,
+                transport: Room.mac.transport, room: .mac),
+        Speaker(id: "sony", name: L("随身蓝牙音箱", "Portable Speaker"), kind: .bluetooth, available: true, volume: 21,
+                transport: Room.portable.transport, room: .portable, sync: .init(value: -40, minimum: -2000, maximum: 20000)),
+        Speaker(id: "sound", name: L("客厅音箱", "Living Room"), kind: .airplay, available: true, volume: 18,
                 transport: "AirPlay 2", room: .sound, sync: .init(value: -40, minimum: -2000, maximum: 5000)),
-        Speaker(id: "express", name: "书房 AirPort Express", kind: .airplay, available: true, volume: 10,
+        Speaker(id: "express", name: L("书房 AirPort Express", "Study AirPort Express"), kind: .airplay, available: true, volume: 10,
                 transport: "AirPlay", room: .airport, sync: .init(value: -60, minimum: -2000, maximum: 5000)),
-        Speaker(id: "tv", name: "客厅电视", kind: .television, available: false,
+        Speaker(id: "tv", name: L("客厅电视", "Living Room TV"), kind: .television, available: false,
                 phase: .offline, volume: 15, volumeAdjustable: false, transport: "DLNA",
-                detail: "唤醒电视并确认已连接家庭局域网", room: .television,
+                detail: Room.television.offlineHint, room: .television,
                 sync: .init(value: 4000, minimum: 0, maximum: 20000))
     ])
     var source = "system"
@@ -31,12 +31,13 @@ private final class TestRouter: DeskRouting {
             if device.available && running && selected.contains(device.id) { device.phase = .active }
             return device
         }
-        let sources = [PanelSource(id: "system", name: "Mac 全部声音"), PanelSource(id: "phone", name: "iPhone 隔空播放"),
-                       PanelSource(id: "music", name: "网易云音乐")]
-        let summary = ready == selected.count ? "\(ready) 路已接通" : "\(ready) 路已接通 · \(selected.count - ready) 路离线"
+        let sources = [PanelSource(id: "system", name: L("Mac 全部声音", "All Mac Audio")), PanelSource(id: "phone", name: L("iPhone 隔空播放", "iPhone via AirPlay")),
+                       PanelSource(id: "music", name: L("网易云音乐", "NetEase Cloud Music"))]
+        let summary = ready == selected.count ? L("\(ready) 路已接通", "\(ready) connected")
+            : L("\(ready) 路已接通 · \(selected.count - ready) 路离线", "\(ready) connected · \(selected.count - ready) offline")
         return PanelSnapshot(sourceID: source, sources: sources, speakers: rows, target: selected,
                              session: running ? (ready == selected.count ? .playing : .partial) : .idle,
-                             summary: running ? summary : "待投放",
+                             summary: running ? summary : L("待投放", "Ready"),
                              hint: "", issues: [], diagnostics: [], canStop: running, needsNetwork: false,
                              inputSignal: running)
     }
@@ -71,19 +72,32 @@ struct NativePanelChecks {
     static func main() async throws {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
-        let router = TestRouter()
         let suite = "io.github.qiushanhuang.test.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
+        let language: DeskLanguage = CommandLine.arguments.contains("--en") ? .english : .chinese
+        language.activate(in: defaults)
+        let router = TestRouter()
         let desk = SpeakerDesk(router, defaults: defaults)
         desk.draft.toggle(Room.sound.id)
         desk.draft.source = "music"
+        let savedDraft = desk.draft
+        desk.syncMode = true
+        desk.setLanguage(.english)
+        precondition(desk.applyTitle == "Start Streaming" && desk.state.sources.first?.name == "All Mac Audio")
+        precondition(desk.draft == savedDraft && desk.syncMode && router.calls == 0)
+        desk.setLanguage(.chinese)
+        precondition(desk.applyTitle == "开始投放" && desk.state.sources.first?.name == "Mac 全部声音")
+        precondition(desk.draft == savedDraft && desk.syncMode && router.calls == 0)
+        desk.setLanguage(language)
+        desk.syncMode = false
         desk.rescan()
         precondition(desk.draft.source == "music" && desk.draft.selected.contains(Room.sound.id))
         precondition(desk.saveGroup(named: "   ") != nil)
         precondition(desk.saveGroup(named: "客厅") == nil)
         precondition(desk.saveGroup(named: "客厅 ") != nil)
         let saved = SpeakerDesk(router, defaults: defaults)
+        precondition(saved.language == language && saved.groups.first?.name == "客厅")
         precondition(saved.groups == desk.groups && saved.groups[0].devices.count == 3)
         desk.forget(desk.groups[0])
         precondition(desk.groups.isEmpty)
@@ -95,6 +109,9 @@ struct NativePanelChecks {
         precondition(router.selected.count == 3 && router.calls == 1 && router.source == "music")
         desk.apply()
         precondition(router.calls == 1)
+        desk.setLanguage(language == .english ? .chinese : .english)
+        precondition(router.running && router.calls == 1 && router.source == "music")
+        desk.setLanguage(language)
         desk.toggleMute(desk.state.speakers[2])
         precondition(desk.state.speakers[2].volume == 0)
         desk.toggleMute(desk.state.speakers[2])
@@ -130,8 +147,9 @@ struct NativePanelChecks {
             model.apply()
             let view = NSHostingView(rootView: SpeakerDeskView(desk: model))
             view.sizingOptions = []
-            let window = NSWindow(contentRect: NSRect(x: -4500, y: 100, width: 746, height: 560),
+            let window = NSWindow(contentRect: NSRect(x: -4500, y: 100, width: 746, height: 590),
                                   styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .aqua)
             window.contentView = view
             window.isReleasedWhenClosed = false
             window.orderBack(nil)
@@ -145,7 +163,7 @@ struct NativePanelChecks {
             try await take("mix.png")
             model.syncMode = true
             try await take("sync.png")
-            window.setContentSize(NSSize(width: 540, height: 570))
+            window.setContentSize(NSSize(width: 520, height: 600))
             window.appearance = NSAppearance(named: .darkAqua)
             try await take("compact-sync.png")
             model.syncMode = false

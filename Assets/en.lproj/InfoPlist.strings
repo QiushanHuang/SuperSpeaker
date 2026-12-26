@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "SuperSpeaker";
+"CFBundleName" = "SuperSpeaker";
+"NSAudioCaptureUsageDescription" = "SuperSpeaker streams audio from your chosen app or the entire Mac to the speakers you select.";
+"NSLocalNetworkUsageDescription" = "SuperSpeaker uses your local network to find AirPlay speakers and TVs and send audio to selected devices.";

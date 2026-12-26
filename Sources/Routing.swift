@@ -11,11 +11,11 @@ enum Room: String, CaseIterable, Codable, Sendable {
 
     var name: String {
         switch self {
-        case .mac: "Mac 内置扬声器"
-        case .portable: "蓝牙音箱"
-        case .sound: "AirPlay 音箱"
+        case .mac: L("Mac 内置扬声器", "Mac Speakers")
+        case .portable: L("蓝牙音箱", "Bluetooth Speaker")
+        case .sound: L("AirPlay 音箱", "AirPlay Speaker")
         case .airport: "AirPort Express"
-        case .television: "DLNA 电视"
+        case .television: L("DLNA 电视", "DLNA TV")
         }
     }
 
@@ -30,8 +30,8 @@ enum Room: String, CaseIterable, Codable, Sendable {
 
     var transport: String {
         switch self {
-        case .mac: "内置扬声器"
-        case .portable: "蓝牙"
+        case .mac: L("内置扬声器", "Built-in")
+        case .portable: L("蓝牙", "Bluetooth")
         case .sound: "AirPlay 2"
         case .airport: "AirPlay"
         case .television: "DLNA"
@@ -40,10 +40,10 @@ enum Room: String, CaseIterable, Codable, Sendable {
 
     var offlineHint: String {
         switch self {
-        case .mac: "检查 Mac 的音频输出"
-        case .portable: "打开音箱并连接 Mac 蓝牙"
-        case .sound, .airport: "确认音箱已开机并连接家庭局域网"
-        case .television: "唤醒电视并确认已连接家庭局域网"
+        case .mac: L("检查 Mac 的音频输出", "Check your Mac’s audio output.")
+        case .portable: L("打开音箱并连接 Mac 蓝牙", "Turn on the speaker and connect it to this Mac.")
+        case .sound, .airport: L("确认音箱已开机并连接家庭局域网", "Check power and local network access.")
+        case .television: L("唤醒电视并确认已连接家庭局域网", "Wake the TV and check its network connection.")
         }
     }
 

@@ -1,10 +1,15 @@
-# Devices and local preferences · 设备与本机偏好
+# Devices and local preferences
 
-[简体中文](#中文) · [Back to SuperSpeaker](../README.md)
+<p align="center">
+  <a href="#中文"><img src="badges/chinese.svg" alt="简体中文"></a>
+  <a href="../README.md"><img src="badges/back-en.svg" alt="SuperSpeaker"></a>
+</p>
+
+Choose the globe → **English** to match this guide.
 
 ## Everyday setup
 
-Bluetooth pairing happens in macOS. AirPlay discovery requires local network permission. Open the source picker and choose one running app to share just that app, or choose **Mac 全部声音** for system audio. You can save any selection with **组合 → 保存当前组合**.
+Bluetooth pairing happens in macOS. AirPlay discovery requires local network permission. Open the source picker and choose one running app to share just that app, or choose **All Mac Audio** for system audio. You can save any selection with **Groups → Save Current Group**.
 
 **Only the built-in Mac output is pinned on a fresh installation.** Other discovered speakers remain selectable. To keep an offline row in the main list, quit the public build and set an optional pin by its exact device name. These commands use example names. Substitute your own. Choose distinct names, because pins are matched by transport and case-insensitive name.
 
@@ -14,7 +19,7 @@ defaults write io.github.qiushanhuang.superspeaker AirPlayName -string "Living R
 defaults write io.github.qiushanhuang.superspeaker AirPortName -string "Study AirPort Express"
 ```
 
-Each pin is optional. **本机与蓝牙** uses the pinned portable speaker, or a single unambiguous Bluetooth output. **全屋** appears once a second device is pinned. Review the checkmarks before applying. After changing pins, reselect any saved groups that refer to old device IDs.
+Each pin is optional. **Mac + Bluetooth** uses the pinned portable speaker, or a single unambiguous Bluetooth output. **Home** appears once a second device is pinned. Review the checkmarks before applying. After changing pins, reselect any saved groups that refer to old device IDs.
 
 ## Optional TV renderer
 
@@ -51,7 +56,13 @@ To turn off TV discovery, quit SuperSpeaker, run `defaults delete io.github.qius
 
 ### 固定常用设备
 
-上面的三个 `defaults write` 命令分别固定一台蓝牙音箱、AirPlay 音箱和 AirPort Express。请先退出公开版，替换为自己的设备名称，按需执行。重开后，固定设备在离线时也有对应行。名称按传输方式匹配，忽略大小写，请使用不同的名字。
+下面的三个 `defaults write` 命令分别固定一台蓝牙音箱、AirPlay 音箱和 AirPort Express。请先退出公开版，替换为自己的设备名称，按需执行。重开后，固定设备在离线时也有对应行。名称按传输方式匹配，忽略大小写，请使用不同的名字。
+
+```sh
+defaults write io.github.qiushanhuang.superspeaker PortableName -string "Travel Speaker"
+defaults write io.github.qiushanhuang.superspeaker AirPlayName -string "Living Room"
+defaults write io.github.qiushanhuang.superspeaker AirPortName -string "Study AirPort Express"
+```
 
 「本机与蓝牙」选择已固定的蓝牙音箱，或唯一可识别的蓝牙输出。「全屋」只选择 Mac 和手动固定的设备。更换映射后请检查旧组合，必要时重新保存。
 
@@ -59,10 +70,19 @@ To turn off TV discovery, quit SuperSpeaker, run `defaults delete io.github.qius
 
 默认关闭。需要电视提供 `49152/description.xml` 设备描述、UPnP AVTransport 和 RenderingControl v1，并能播放 AAC/MPEG-TS 的实时 HLS 流。电视端无需浏览器。仅支持部分兼容的接收器。
 
-退出应用后，使用上方电视配置命令，将 `TVAddress` 换成自己电视的内网 IPv4 地址。若电视同时广播 AirPlay，可将 `TVName` 设为相同名称以合并重复设备。重开应用并刷新。电视音频通过临时 HTTP 地址在可信局域网中传输，接收端按指定 IP 限制。分片暂存在内存中。
+退出应用后，使用下方电视配置命令，将 `TVAddress` 换成自己电视的内网 IPv4 地址。若电视同时广播 AirPlay，可将 `TVName` 设为相同名称以合并重复设备。重开应用并刷新。电视音频通过临时 HTTP 地址在可信局域网中传输，接收端按指定 IP 限制。分片暂存在内存中。
+
+```sh
+defaults write io.github.qiushanhuang.superspeaker TVAddress -string "192.168.0.42"
+defaults write io.github.qiushanhuang.superspeaker TVName -string "Living Room TV"
+```
 
 需要停用电视时，退出应用，执行 `defaults delete io.github.qiushanhuang.superspeaker TVAddress`，再重新打开。单个固定名称也可以用相同方式移除对应键。
 
 ### 试听
 
 每次比较两台设备，尽量坐在与两者距离相近的位置。普通音箱晚响就减小偏移，电视晚响就增大其他设备等待时间。若时差持续变化，先检查网络和蓝牙连接。「有输出信号」表示本机渲染出非零样本，实际是否出声仍以现场听感为准。
+
+<p align="center">
+  <a href="../README.md#chinese"><img src="badges/back-zh.svg" alt="返回超级音箱"></a>
+</p>

@@ -145,19 +145,19 @@ final class RoutingService: DeskRouting {
         let summary: String
         let hasStartFailure = host.appModel.notices.items.contains { $0.subject == Notice.start }
         if host.engine.isStarting {
-            (session, summary) = (.starting, "正在启动投放")
+            (session, summary) = (.starting, L("正在启动投放", "Starting stream"))
         } else if requested && (!running || (active == 0 && (hasStartFailure || interrupted))) {
-            (session, summary) = (.interrupted, "投放已中断")
+            (session, summary) = (.interrupted, L("投放已中断", "Streaming interrupted"))
         } else if running && active == 0 {
-            (session, summary) = (.waiting, "正在连接设备")
+            (session, summary) = (.waiting, L("正在连接设备", "Connecting devices"))
         } else if running && waiting > 0 {
-            (session, summary) = (.partial, "\(active) 路已接通 · \(waiting) 路未就绪")
+            (session, summary) = (.partial, L("\(active) 路已接通 · \(waiting) 路未就绪", "\(active) connected · \(waiting) not ready"))
         } else if running && !signal {
-            (session, summary) = (.waiting, "\(active) 路已接通 · 等待音频")
+            (session, summary) = (.waiting, L("\(active) 路已接通 · 等待音频", "\(active) connected · Waiting for audio"))
         } else if running {
-            (session, summary) = (.playing, "\(active) 路已接通")
+            (session, summary) = (.playing, L("\(active) 路已接通", "\(active) connected"))
         } else {
-            (session, summary) = (.idle, "待投放")
+            (session, summary) = (.idle, L("待投放", "Ready"))
         }
         if session != lastSession {
             lastSession = session
@@ -172,20 +172,20 @@ final class RoutingService: DeskRouting {
         var diagnostics = notices.map(\.text)
         let network = host.localNetworkProbe.access
         if !discoveryEnabled {
-            diagnostics.insert("启用局域网发现后，系统会询问访问家庭音箱的权限。", at: 0)
+            diagnostics.insert(L("启用局域网发现后，系统会询问访问家庭音箱的权限。", "macOS will ask for local network access when you enable discovery."), at: 0)
         } else if network == .denied {
-            diagnostics.insert("局域网访问已被拒绝。到「系统设置 → 隐私与安全性 → 局域网」允许超级音箱后，回到这里刷新。", at: 0)
+            diagnostics.insert(L("局域网访问已被拒绝。到「系统设置 → 隐私与安全性 → 局域网」允许超级音箱后，回到这里刷新。", "Allow SuperSpeaker in System Settings → Privacy & Security → Local Network, then refresh devices."), at: 0)
         } else if host.appModel.localNetworkHint == .possible {
-            diagnostics.insert("暂未找到 AirPlay 音箱。请确认设备和 Mac 在同一网络，并检查局域网权限。", at: 0)
+            diagnostics.insert(L("暂未找到 AirPlay 音箱。请确认设备和 Mac 在同一网络，并检查局域网权限。", "No AirPlay speakers found. Check that the devices share your Mac’s network and allow local network access."), at: 0)
         }
         if !heard && running && requested {
-            diagnostics.append("若音源正在播放但这里一直等待，请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」允许超级音箱录制系统音频，再重新投放。")
+            diagnostics.append(L("若音源正在播放但这里一直等待，请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」允许超级音箱录制系统音频，再重新投放。", "If the source is playing but no audio arrives, allow SuperSpeaker in System Settings → Privacy & Security → Screen & System Audio Recording, then retry."))
         }
         let hint: String
         if !discoveryEnabled {
-            hint = "启用局域网发现后可选择 AirPlay 音箱和电视。"
+            hint = L("启用局域网发现后可选择 AirPlay 音箱和电视。", "Enable local network discovery for AirPlay and TV outputs.")
         } else if network == .denied {
-            hint = "局域网访问已被拒绝。打开帮助查看恢复步骤。"
+            hint = L("局域网访问已被拒绝。打开帮助查看恢复步骤。", "Local network access is off. See Help for recovery steps.")
         } else {
             hint = ""
         }
@@ -201,12 +201,12 @@ final class RoutingService: DeskRouting {
         let allowed = Set(speakers.map(\.id)).union(target)
         let selected = speakers.filter { keys.contains($0.id) && $0.available }
         guard !keys.isEmpty, keys.isSubset(of: allowed), !selected.isEmpty else {
-            return "至少选择一台在线设备再开始投放。"
+            return L("至少选择一台在线设备再开始投放。", "Select at least one online device to start streaming.")
         }
         guard sources().contains(where: { $0.id == sourceID && $0.available }) else {
-            return "这个音源已离线，请选择另一个音源。"
+            return L("这个音源已离线，请选择另一个音源。", "This source is offline. Choose another source.")
         }
-        guard !host.engine.isStarting else { return "音频正在启动，可先停止再修改投放。" }
+        guard !host.engine.isStarting else { return L("音频正在启动，可先停止再修改投放。", "Audio is starting. Stop the stream before making changes.") }
 
         let previous = target
         let starting = !host.streamingShown
@@ -230,7 +230,7 @@ final class RoutingService: DeskRouting {
                 host.castModel.enabled != nil else {
             target = previous
             stop()
-            return "所选设备未能连接。请检查设备提示后重试。"
+            return L("所选设备未能连接。请检查设备提示后重试。", "The selected devices could not connect. Check their status and try again.")
         }
         if changingSource {
             let id = sourceID == "phone" ? Self.phone : sourceID
@@ -240,7 +240,7 @@ final class RoutingService: DeskRouting {
         guard currentSource == sourceID else {
             target = previous
             stop()
-            return "音源切换失败，已停止投放。请重新选择正在播放的应用。"
+            return L("音源切换失败，已停止投放。请重新选择正在播放的应用。", "Streaming stopped because the source could not switch. Select a playing app.")
         }
         if !host.streamingShown { host.startEngine(origin: .user) }
         savedNames = Dictionary(speakers.filter { keys.contains($0.id) && $0.room == nil }
@@ -267,19 +267,19 @@ final class RoutingService: DeskRouting {
     func repairDevice(_ id: String) -> String? {
         guard let device = outputs().first(where: { $0.id == id && $0.available }),
               let row = appSpeaker(device), let output = host.localDevices[row.id] else {
-            return "设备已离开，请刷新后重试。"
+            return L("设备已离开，请刷新后重试。", "The device is no longer available. Refresh and try again.")
         }
         if device.systemMuted {
-            guard host.deviceVolumes.unmute(output.id) else { return "系统没有接受解除静音请求。" }
+            guard host.deviceVolumes.unmute(output.id) else { return L("系统没有接受解除静音请求。", "macOS could not unmute this device.") }
         } else if device.lowSystemVolume != nil, let level = host.systemVolume(row.id), level < 0.30 {
-            guard !host.systemMuted(row.id), host.setSystemVolume(row.id, 0.30) else { return "系统没有接受音量调整。" }
+            guard !host.systemMuted(row.id), host.setSystemVolume(row.id, 0.30) else { return L("系统没有接受音量调整。", "macOS could not change this device’s volume.") }
         }
         return nil
     }
 
     func setVolume(_ device: Speaker, percent: Int, done: @escaping (String?) -> Void) {
         guard (0...100).contains(percent), device.available, device.volumeAdjustable else {
-            done("此设备当前无法调节音量。")
+            done(L("此设备当前无法调节音量。", "Volume is unavailable for this device."))
             return
         }
         if device.id == Room.television.id {
@@ -287,15 +287,15 @@ final class RoutingService: DeskRouting {
         } else if let speaker = appSpeaker(device), !speaker.unannounced, speaker.cast?.volumeFixed != true {
             host.appModel.setVolume(speaker, Double(percent))
             let stored = appSpeaker(device).map { Int($0.volume.rounded()) }
-            done(stored == percent ? nil : "设备的音量没有更新，请重试。")
+            done(stored == percent ? nil : L("设备的音量没有更新，请重试。", "Volume did not update. Try again."))
         } else {
-            done("设备已离线，请刷新后重试。")
+            done(L("设备已离线，请刷新后重试。", "Device offline. Refresh and try again."))
         }
     }
 
     func setDelay(_ id: String, milliseconds: Int) -> String? {
         guard let device = outputs().first(where: { $0.id == id }), let sync = device.sync,
-              (sync.minimum...sync.maximum).contains(milliseconds) else { return "此设备当前无法设置该延迟。" }
+              (sync.minimum...sync.maximum).contains(milliseconds) else { return L("此设备当前无法设置该延迟。", "This offset is unavailable for this device.") }
         let value = Double(milliseconds)
         if id == Room.television.id {
             Self.tv.setGroupHold(value)
@@ -311,11 +311,11 @@ final class RoutingService: DeskRouting {
                 host.appModel.actions.setLocalOffset(speaker.id, value)
             }
         } else {
-            return "设备已离线。"
+            return L("设备已离线。", "Device offline.")
         }
         host.pushModel()
         let confirmed = outputs().first(where: { $0.id == id })?.sync?.value
-        return confirmed == milliseconds ? nil : "延迟未应用，请检查设备后重试。"
+        return confirmed == milliseconds ? nil : L("延迟未应用，请检查设备后重试。", "The offset was not applied. Check the device and try again.")
     }
 
     private var currentSource: String {
@@ -329,8 +329,8 @@ final class RoutingService: DeskRouting {
             !entry.isInput && AudioSource(defaultsValue: entry.id).bundleID != nil &&
                 entry.id != Bundle.main.bundleIdentifier && seen.insert(entry.id).inserted
         }.map { PanelSource(id: $0.id, name: $0.name, available: $0.available && $0.connected) }
-        return [PanelSource(id: "system", name: "Mac 全部声音"),
-                PanelSource(id: "phone", name: "iPhone 隔空播放")] + apps
+        return [PanelSource(id: "system", name: L("Mac 全部声音", "All Mac Audio")),
+                PanelSource(id: "phone", name: L("iPhone 隔空播放", "iPhone via AirPlay"))] + apps
     }
 
     private var appSpeakers: [AppModel.Speaker] { host.appModel.local + host.appModel.airplay + host.appModel.cast }
@@ -422,8 +422,8 @@ final class RoutingService: DeskRouting {
                 sync = nil
             }
             let transport = switch kind {
-            case .mac: "内置扬声器"
-            case .bluetooth: "蓝牙"
+            case .mac: L("内置扬声器", "Built-in")
+            case .bluetooth: L("蓝牙", "Bluetooth")
             default: host.text.speakerTag(output.tag, airPlay2: output.airPlay2)
             }
             let detail = notice ?? note ?? host.text.availability(output.availability) ?? ""
@@ -456,8 +456,8 @@ final class RoutingService: DeskRouting {
             if let key = device.engineKey { roomKeys[device.id] = key }
         }
         let missing = target.subtracting(known.map(\.id)).sorted().map { id in
-            Speaker(id: id, name: savedNames[id] ?? "上次选择的设备", kind: .other, available: false,
-                    phase: .offline, detail: "连接设备后可继续使用", engineKey: id)
+            Speaker(id: id, name: savedNames[id] ?? L("上次选择的设备", "Previously selected device"), kind: .other, available: false,
+                    phase: .offline, detail: L("连接设备后可继续使用", "Reconnect this device to use it again."), engineKey: id)
         }
         return known + missing
     }
